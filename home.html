@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Калькулятор и Уравнения</title>
+    <style>
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: Arial, sans-serif;
+            display: flex;
+            flex-direction: column;      /* на телефоне — в столбик */
+            align-items: center;
+            gap: 16px;
+            padding: 80px 12px 24px;     /* отступ сверху под фикс. топбар */
+            margin: 0;
+            background: #f0f0f0;
+            min-height: 100vh;
+        }
+
+        /* На широких экранах — в ряд */
+        @media (min-width: 900px) {
+            body {
+                flex-direction: row;
+                justify-content: center;
+                align-items: flex-start;
+                padding-top: 90px;
+            }
+        }
+
+        /* Панель пользователя */
+        .topbar {
+            position: fixed; top: 0; left: 0; right: 0;
+            background: #4CAF50; color: white;
+            display: flex; justify-content: space-between; align-items: center;
+            gap: 8px;
+            padding: 10px 14px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+            z-index: 100;
+            font-size: 14px;
+            flex-wrap: wrap;
+        }
+        .topbar .user {
+            font-size: 14px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .topbar a {
+            color: white; text-decoration: none; font-weight: bold;
+            background: rgba(255,255,255,0.2); padding: 6px 12px;
+            border-radius: 6px; transition: 0.2s; font-size: 14px;
+            white-space: nowrap;
+        }
+        .topbar a:hover { background: rgba(255,255,255,0.35); }
+
+        /* Общий стиль карточек */
+        .card {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            width: 100%;          /* растягивается на телефоне */
+            max-width: 360px;     /* но не шире 360px */
+        }
+        h2 { text-align: center; font-size: 20px; margin-top: 0; color: #333; }
+
+        /* Поля ввода — крупнее для пальцев (16px, чтобы iOS не зумил) */
+        input[type="text"], input[type="number"], select {
+            width: 100%;
+            padding: 12px;
+            font-size: 16px;
+            margin-bottom: 10px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            box-sizing: border-box;
+        }
+
+        /* Сетка для коэффициентов a, b, c */
+        .coeffs { display: flex; gap: 8px; }
+        .coeffs > input,
+        .coeffs > select {
+            flex: 1;
+            min-width: 0;        /* обязательно для сжатия flex-элементов */
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            font-size: 16px;
+            background: #4CAF50; color: white;
+            border: none; border-radius: 6px; cursor: pointer;
+            transition: 0.2s;
+        }
+        button:hover { background: #45a049; }
+
+        /* Блоки результатов */
+        .result {
+            margin-top: 15px; padding: 10px;
+            background: #e8f5e9; border-radius: 6px;
+            text-align: center; font-size: 16px; color: #2e7d32;
+            word-break: break-all;
+        }
+        .error {
+            margin-top: 15px; padding: 10px;
+            background: #ffebee; color: #c62828;
+            border-radius: 6px; text-align: center; font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ПАНЕЛЬ ПОЛЬЗОВАТЕЛЯ -->
+    <div class="topbar">
+        <div class="user">👤 Вы вошли как <b>{{ username }}</b></div>
+        <a href="{{ url_for('logout') }}">Выйти</a>
+    </div>
+
+    <!-- БЛОК 1: КАЛЬКУЛЯТОР -->
+    <div class="card">
+        <h2>🧮 Калькулятор</h2>
+        <form method="POST">
+            <input type="hidden" name="form_type" value="calc">
+            <input type="text" name="expression" value="{{ expression }}"
+                   placeholder="Например: 2+2*3" autofocus>
+            <button type="submit">Вычислить</button>
+        </form>
+
+        {% if result_calc is not none %}
+            <div class="result">Результат: <b>{{ result_calc }}</b></div>
+        {% endif %}
+        {% if error_calc %}
+            <div class="error">{{ error_calc }}</div>
+        {% endif %}
+    </div>
+
+    <!-- БЛОК 2: КВАДРАТНОЕ УРАВНЕНИЕ -->
+    <div class="card">
+        <h2>📐 Кв. уравнение</h2>
+        <p style="text-align:center; margin:0 0 10px 0; font-size:14px; color:#666;">
+            ax² + bx + c = 0
+        </p>
+        <form method="POST">
+            <input type="hidden" name="form_type" value="quad">
+
+            <div class="coeffs">
+                <input type="number" step="any" name="a" placeholder="a" value="{{ a_val }}">
+                <input type="number" step="any" name="b" placeholder="b" value="{{ b_val }}">
+                <input type="number" step="any" name="c" placeholder="c" value="{{ c_val }}">
+            </div>
+
+            <button type="submit">Решить</button>
+        </form>
+
+        {% if result_quad is not none %}
+            <div class="result">Корни: <b>{{ result_quad }}</b></div>
+        {% endif %}
+        {% if error_quad %}
+            <div class="error">{{ error_quad }}</div>
+        {% endif %}
+    </div>
+
+    <!-- БЛОК 3: ПЕРЕВОД СИСТЕМ СЧИСЛЕНИЯ -->
+    <div class="card">
+        <h2>🔢 Системы счисления</h2>
+        <form method="POST">
+            <input type="hidden" name="form_type" value="base">
+
+            <input type="text" name="number" value="{{ number_val }}"
+                   placeholder="Число, например: 255 или FF">
+
+            <div class="coeffs">
+                <select name="from_base">
+                    {% for b in range(2, 21) %}
+                        <option value="{{ b }}" {% if b|string == from_val %}selected{% endif %}>
+                            из {{ b }}
+                        </option>
+                    {% endfor %}
+                </select>
+                <select name="to_base">
+                    {% for b in range(2, 21) %}
+                        <option value="{{ b }}" {% if b|string == to_val %}selected{% endif %}>
+                            в {{ b }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <button type="submit">Перевести</button>
+        </form>
+
+        {% if result_base is not none %}
+            <div class="result">Результат: <b>{{ result_base }}</b></div>
+        {% endif %}
+        {% if error_base %}
+            <div class="error">{{ error_base }}</div>
+        {% endif %}
+    </div>
+
+</body>
+</html>
